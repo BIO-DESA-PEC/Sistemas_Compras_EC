@@ -95,6 +95,7 @@ export default function FacturaPreviewModal({
   const auditArea = modo === "facturas_sap" ? "DATA" : "ADMINISTRATIVO";
   const [clase, setClase] = useState('SERVICIO');
   const [sending, setSending] = useState(false);
+  const [consultandoSri, setConsultandoSri] = useState(false);
   const [msg, setMsg] = useState(null);
   const rol = String(rolNombre || "").toUpperCase();
   const isAdmin = Number(rolId) === 1 || rol === "ADMINISTRADOR";
@@ -833,6 +834,7 @@ function construirReferencia(serie, ptoEmi, secuencial) {
 
   async function guardarBorrador() {
   if (sending) return;
+  let payload;
 
   try {
     setSending(true);
@@ -991,7 +993,7 @@ await persistFacturaSnapshotOC(idOC, docEntryNV, {
 
     const hayDescuentoCabecera = totalDiscountNow > 0 || discountPercentNow > 0;
 
-    const payload = {
+    payload = {
       AuditArea: auditArea,
       Cabecera: {
         CardCode: String(cabecera.CardCode || "").trim(),
@@ -1073,8 +1075,8 @@ await persistFacturaSnapshotOC(idOC, docEntryNV, {
     const sapResp = await updateFacturaSapDraft(idOC, docEntry, payload, userEmail);
     console.log("RESPUESTA UPDATE SAP =", sapResp);
 
-    const snapshotResp = await persistFacturaSnapshotOC(idOC, docEntry, payload, userEmail);
-    console.log("RESPUESTA SNAPSHOT =", snapshotResp);
+    // El PATCH anterior ya guarda el snapshot en HANA junto con el borrador.
+    // persistFacturaSnapshotOC llama al mismo endpoint y repetiria todo el guardado.
 
     const estadoResp = await updateOCState(idOC, {
       estado: "PROCESADA",
@@ -1099,8 +1101,11 @@ await persistFacturaSnapshotOC(idOC, docEntryNV, {
 
     setBorradorGuardadoOk(true);
     setFinalizado(true);
+    setConsultandoSri(true);
+    setMsg({ type: "ok", text: "Borrador guardado en SAP y OC procesada. Buscando la factura en el SRI…" });
 
     const encontradaEnSri = await intentarAdjuntarFacturaSri(idOC, payload.Cabecera, userEmail);
+    setConsultandoSri(false);
 
     alert(
       encontradaEnSri
@@ -1108,15 +1113,13 @@ await persistFacturaSnapshotOC(idOC, docEntryNV, {
         : "✅ Borrador actualizado correctamente en SAP y OC procesada. No se encontró la factura en el SRI: ahora podrás subirla manualmente."
     );
 
-    setTimeout(() => {
-      if (typeof onClose === "function") {
-        onClose();
-      }
+    if (typeof onClose === "function") {
+      onClose();
+    }
 
-      const url = new URL(window.location.href);
-      if (!encontradaEnSri) url.searchParams.set("subirFactura", "1");
-      window.location.href = url.pathname + url.search;
-    }, 800);
+    const url = new URL(window.location.href);
+    if (!encontradaEnSri) url.searchParams.set("subirFactura", "1");
+    window.location.href = url.pathname + url.search;
 
     } catch (e) {
     console.error("ERROR guardarBorrador:", e);
@@ -1130,7 +1133,7 @@ await persistFacturaSnapshotOC(idOC, docEntryNV, {
       textoError.includes("este preliminar ya no existe") ||
       textoError.includes("draft");
 
-    if (borradorNoExiste) {
+    if (borradorNoExiste && payload) {
       setPayloadPendiente(payload);
       setPuedeCrearBorradorManual(true);
 
@@ -1146,6 +1149,7 @@ await persistFacturaSnapshotOC(idOC, docEntryNV, {
       text: e?.message || "No se pudo guardar el borrador.",
     });
   } finally {
+    setConsultandoSri(false);
     setSending(false);
   }
 }
@@ -2208,7 +2212,7 @@ return (
       onClick={guardarBorrador}
       disabled={sending || readOnlyTotal}
     >
-      {sending ? "Guardando…" : (readOnlyTotal ? "Solo lectura" : "Guardar borrador")}
+      {consultandoSri ? "Consultando SRI…" : (sending ? "Guardando…" : (readOnlyTotal ? "Solo lectura" : "Guardar borrador"))}
     </button>
 
     {puedeCrearBorradorManual && (
