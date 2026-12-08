@@ -214,6 +214,7 @@
 }
 .downloadBtn:hover{ filter: brightness(.95); }
 .downloadBtn svg{ width: 15px; height: 15px; flex: none; }
+.downloadBtn:disabled{ opacity: .6; cursor: wait; }
 .downloadBtn:hover{
   background: #f3f5f9;
   border-color: #d6dbe3;

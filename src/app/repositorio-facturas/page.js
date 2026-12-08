@@ -14,6 +14,36 @@ export default function RepositorioFacturasPage() {
   const [error, setError] = useState('');
   const [resultados, setResultados] = useState(null); // null = aún no se buscó
   const [mensaje, setMensaje] = useState('');
+  const [descargando, setDescargando] = useState(null);
+
+  const descargarPdf = async (resultado) => {
+    if (descargando !== null) return;
+    setDescargando(resultado.pdfUrl);
+    setError('');
+    try {
+      const response = await fetch(facturaSriPdfUrl(resultado.pdfUrl));
+      if (!response.ok) {
+        const body = await response.json().catch(() => null);
+        throw new Error(body?.error || 'No se pudo descargar el PDF. Intenta nuevamente.');
+      }
+      if (!response.headers.get('content-type')?.includes('application/pdf')) {
+        throw new Error('El servidor no devolvió un PDF válido. Intenta nuevamente.');
+      }
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `factura-${resultado.numeroAutorizacion || 'sri'}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch (e) {
+      setError(e?.message || 'No se pudo descargar el PDF. Intenta nuevamente.');
+    } finally {
+      setDescargando(null);
+    }
+  };
 
   const buscar = useCallback(async () => {
     const est = establecimiento.trim();
@@ -131,7 +161,7 @@ export default function RepositorioFacturasPage() {
         </div>
       </form>
 
-      {error && <div className={styles.error}>{error}</div>}
+      {error && <div className={styles.error} role="alert">{error}</div>}
       {!error && mensaje && <div className={styles.notice}>{mensaje}</div>}
 
       {!error && !mensaje && !yaBusco && !buscando && (
@@ -162,18 +192,18 @@ export default function RepositorioFacturasPage() {
                   </div>
                 </div>
 
-                <a
+                <button
+                  type="button"
                   className={styles.downloadBtn}
-                  href={facturaSriPdfUrl(r.pdfUrl)}
-                  target="_blank"
-                  rel="noreferrer"
+                  onClick={() => descargarPdf(r)}
+                  disabled={descargando !== null}
                 >
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                     <path d="M12 3v12m0 0l-4-4m4 4l4-4" />
                     <path d="M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2" />
                   </svg>
-                  Ver / Descargar PDF
-                </a>
+                  {descargando === r.pdfUrl ? 'Preparando PDF…' : 'Descargar PDF'}
+                </button>
               </div>
             ))}
           </div>
