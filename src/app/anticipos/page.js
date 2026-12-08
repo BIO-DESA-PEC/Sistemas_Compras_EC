@@ -215,6 +215,7 @@ export default async function AnticiposPage({ searchParams }) {
                     <th>Monto</th>
                     <th>Beneficiario</th>
                     <th>Motivo</th>
+                    <th>Fecha máx. de pago</th>
                     <th>Fecha de Pago</th>
                     <th>Estado Administrativo</th>
                     <th>Estado Contabilidad</th>
@@ -267,6 +268,8 @@ export default async function AnticiposPage({ searchParams }) {
                         <td className={styles.reason}>
                           {a.Motivo1 || "—"}
                         </td>
+
+                        <td>{fmtDate(a.FechaMaximaLiquidacion)}</td>
 
                         <td>
                           {estadoContabilidad === "PAGADO"
