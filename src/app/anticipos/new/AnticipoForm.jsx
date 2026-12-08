@@ -220,7 +220,7 @@ export default function AnticipoForm({ user }) {
               minDate={todayISO()}
             />
             <small className={styles.hint}>
-              Solo se permiten días viernes, excepto los dos primeros viernes de cada mes.
+              Solo se permiten días viernes, excepto el primer viernes de cada mes.
             </small>
           </label>
 

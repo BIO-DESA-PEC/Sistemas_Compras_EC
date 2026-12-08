@@ -6,8 +6,8 @@ import "react-datepicker/dist/react-datepicker.css";
 import styles from "./anticipoNew.module.css";
 
 function esViernes(date) {
-  // Viernes, excluyendo los dos primeros del mes (los que caen en los días 1-14)
-  return date.getDay() === 5 && date.getDate() > 14;
+  // Viernes, excluyendo el primer viernes del mes (el que cae en los días 1-7)
+  return date.getDay() === 5 && date.getDate() > 7;
 }
 
 function isoDeFecha(d) {
